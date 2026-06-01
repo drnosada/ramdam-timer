@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="タイマー">
+<meta name="theme-color" content="#0a0a0f">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>ランダムタイマー</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@300;400;700&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --border: #2a2a3a;
+    --accent: #e8ff47;
+    --accent2: #ff4757;
+    --text: #f0f0f8;
+    --muted: #6060a0;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    user-select: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 100;
+  }
+
+  .container {
+    width: min(420px, 95vw);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(2rem, 8vw, 3rem);
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    text-align: center;
+  }
+
+  .mode-selector {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .mode-btn {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    color: var(--muted);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 12px 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+    line-height: 1.4;
+  }
+
+  .mode-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(232,255,71,0.07);
+  }
+
+  .range-setting {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 16px 18px;
+  }
+
+  .range-setting label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+
+  .range-setting label span {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem;
+    color: var(--text);
+    letter-spacing: 0.05em;
+  }
+
+  input[type=range] {
+    width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 3px;
+    background: var(--border);
+    outline: none;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px;
+    height: 22px;
+    background: var(--accent);
+    cursor: pointer;
+    border-radius: 0;
+    transform: rotate(45deg);
+  }
+
+  .timer-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .timer-ring {
+    position: relative;
+    width: 190px;
+    height: 190px;
+  }
+
+  .timer-ring svg {
+    transform: rotate(-90deg);
+    width: 190px;
+    height: 190px;
+  }
+
+  .ring-bg { fill: none; stroke: var(--border); stroke-width: 4; }
+
+  .ring-fill {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 4;
+    stroke-linecap: butt;
+    stroke-dasharray: 535;
+    stroke-dashoffset: 535;
+    transition: stroke-dashoffset 0.1s linear, stroke 0.3s;
+  }
+
+  .timer-inner {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .countdown {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 4.2rem;
+    line-height: 1;
+    letter-spacing: 0.05em;
+    transition: color 0.3s;
+  }
+
+  .status-label {
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .timer-ring.alarm .ring-fill { stroke: var(--accent2); }
+  .timer-ring.alarm .countdown { color: var(--accent2); }
+
+  @keyframes pulse-ring {
+    0%,100% { transform: scale(1); }
+    50% { transform: scale(1.04); }
+  }
+  .timer-ring.alarm { animation: pulse-ring 0.4s ease-in-out infinite; }
+
+  .tap-btn {
+    width: 100%;
+    background: transparent;
+    border: 2px solid var(--border);
+    color: var(--muted);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    padding: 18px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .tap-btn.alarm-active {
+    border-color: var(--accent2);
+    color: var(--accent2);
+    background: rgba(255,71,87,0.08);
+  }
+
+  .tap-btn:active { transform: scale(0.98); }
+
+  .control-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .ctrl-btn {
+    background: var(--surface);
+    border: 2px solid var(--border);
+    color: var(--muted);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    padding: 15px;
+    cursor: pointer;
+    transition: all 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .ctrl-btn.start {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(232,255,71,0.07);
+  }
+
+  .ctrl-btn.stop { border-color: var(--accent2); color: var(--accent2); }
+  .ctrl-btn:active { transform: scale(0.97); }
+  .ctrl-btn:disabled { opacity: 0.25; }
+
+  .log {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 10px 14px;
+    max-height: 75px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .log-entry {
+    font-size: 0.72rem;
+    color: var(--muted);
+    font-family: 'Bebas Neue', sans-serif;
+    letter-spacing: 0.08em;
+  }
+  .log-entry.alert { color: var(--accent2); }
+
+  @keyframes ripple {
+    0% { transform: scale(0); opacity: 0.4; }
+    100% { transform: scale(4); opacity: 0; }
+  }
+  .ripple {
+    position: absolute;
+    border-radius: 50%;
+    background: var(--accent2);
+    width: 60px; height: 60px;
+    margin: -30px;
+    animation: ripple 0.5s ease-out forwards;
+    pointer-events: none;
+  }
+
+  /* Install banner */
+  #installBanner {
+    display: none;
+    background: rgba(232,255,71,0.1);
+    border: 1px solid var(--accent);
+    padding: 10px 14px;
+    font-size: 0.72rem;
+    color: var(--accent);
+    text-align: center;
+    letter-spacing: 0.05em;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>RANDOM TIMER</h1>
+
+  <div id="installBanner">
+    📱 ホーム画面に追加できます<br>
+    Safari下部の共有ボタン →「ホーム画面に追加」
+  </div>
+
+  <div class="mode-selector">
+    <button class="mode-btn active" id="modeManual" onclick="setMode('manual')">
+      ✋ タップで停止<br><small style="font-weight:300;font-size:0.7em">鳴り続ける</small>
+    </button>
+    <button class="mode-btn" id="modeAuto" onclick="setMode('auto')">
+      ⚡ 0.5秒で自動続行<br><small style="font-weight:300;font-size:0.7em">次のタイマーへ</small>
+    </button>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div class="range-setting">
+      <label>最小 <span id="minVal">1</span>秒</label>
+      <input type="range" id="minRange" min="1" max="89" value="1" oninput="updateRange()">
+    </div>
+    <div class="range-setting">
+      <label>最大 <span id="maxVal">30</span>秒</label>
+      <input type="range" id="maxRange" min="2" max="90" value="30" oninput="updateRange()">
+    </div>
+  </div>
+
+  <div class="timer-area">
+    <div class="timer-ring" id="timerRing">
+      <svg viewBox="0 0 190 190">
+        <circle class="ring-bg" cx="95" cy="95" r="85"/>
+        <circle class="ring-fill" id="ringFill" cx="95" cy="95" r="85"/>
+      </svg>
+      <div class="timer-inner">
+        <div class="countdown" id="countdown">--</div>
+        <div class="status-label" id="statusLabel">STANDBY</div>
+      </div>
+    </div>
+
+    <button class="tap-btn" id="tapBtn" onclick="handleTap(event)" disabled>
+      TAP TO STOP
+    </button>
+  </div>
+
+  <div class="control-row">
+    <button class="ctrl-btn start" id="startBtn" onclick="startTimer()">▶ START</button>
+    <button class="ctrl-btn" id="stopBtn" onclick="stopAll()" disabled>■ RESET</button>
+  </div>
+
+  <div class="log" id="log">
+    <div class="log-entry">— LOG —</div>
+  </div>
+</div>
+
+<script>
+// Service Worker registration
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+// Show install banner if not standalone
+if (!window.navigator.standalone) {
+  document.getElementById('installBanner').style.display = 'block';
+}
+
+let mode = 'manual';
+let running = false;
+let alarmActive = false;
+let countdownInterval = null;
+let currentTarget = 0;
+let elapsed = 0;
+let alarmTimeout = null;
+let roundCount = 0;
+let audioCtx = null;
+let beepInterval = null;
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playBeep() {
+  const ctx = getAudioCtx();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(880, ctx.currentTime);
+  gain.gain.setValueAtTime(0.3, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
+  osc.start(ctx.currentTime);
+  osc.stop(ctx.currentTime + 0.15);
+}
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('modeManual').classList.toggle('active', m === 'manual');
+  document.getElementById('modeAuto').classList.toggle('active', m === 'auto');
+}
+
+function updateRange() {
+  let min = parseInt(document.getElementById('minRange').value);
+  let max = parseInt(document.getElementById('maxRange').value);
+  if (min >= max) {
+    if (document.activeElement.id === 'minRange') {
+      max = Math.min(90, min + 1);
+      document.getElementById('maxRange').value = max;
+    } else {
+      min = Math.max(1, max - 1);
+      document.getElementById('minRange').value = min;
+    }
+  }
+  document.getElementById('minVal').textContent = min;
+  document.getElementById('maxVal').textContent = max;
+}
+
+function getRandomTime() {
+  const min = parseInt(document.getElementById('minRange').value);
+  const max = parseInt(document.getElementById('maxRange').value);
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+const CIRC = 2 * Math.PI * 85;
+document.getElementById('ringFill').style.strokeDasharray = CIRC;
+document.getElementById('ringFill').style.strokeDashoffset = CIRC;
+
+function setRing(fraction, alarm) {
+  document.getElementById('ringFill').style.strokeDashoffset = CIRC * (1 - fraction);
+  document.getElementById('timerRing').classList.toggle('alarm', alarm);
+}
+
+function startRound() {
+  stopBeeping();
+  alarmActive = false;
+  document.getElementById('timerRing').classList.remove('alarm');
+  document.getElementById('tapBtn').classList.remove('alarm-active');
+  document.getElementById('tapBtn').disabled = true;
+
+  currentTarget = getRandomTime();
+  elapsed = 0;
+  roundCount++;
+
+  addLog(`#${roundCount}  TARGET: ${currentTarget}秒`, false);
+  document.getElementById('statusLabel').textContent = 'RUNNING';
+
+  clearInterval(countdownInterval);
+  countdownInterval = setInterval(() => {
+    elapsed += 0.1;
+    const remaining = Math.max(0, currentTarget - elapsed);
+    document.getElementById('countdown').textContent =
+      remaining < 10 ? remaining.toFixed(1) : Math.ceil(remaining);
+    setRing(1 - elapsed / currentTarget, false);
+
+    if (elapsed >= currentTarget) {
+      clearInterval(countdownInterval);
+      triggerAlarm();
+    }
+  }, 100);
+}
+
+function triggerAlarm() {
+  alarmActive = true;
+  document.getElementById('countdown').textContent = '0';
+  setRing(0, true);
+  document.getElementById('statusLabel').textContent = 'ALARM!';
+  addLog(`  → アラーム！`, true);
+  document.getElementById('tapBtn').disabled = false;
+  document.getElementById('tapBtn').classList.add('alarm-active');
+
+  if (mode === 'manual') {
+    playBeep();
+    beepInterval = setInterval(playBeep, 600);
+  } else {
+    playBeep();
+    alarmTimeout = setTimeout(() => {
+      if (running) startRound();
+    }, 500);
+  }
+}
+
+function stopBeeping() {
+  clearInterval(beepInterval);
+  beepInterval = null;
+  clearTimeout(alarmTimeout);
+  alarmTimeout = null;
+}
+
+function handleTap(e) {
+  if (!alarmActive) return;
+  const btn = document.getElementById('tapBtn');
+  const rect = btn.getBoundingClientRect();
+  const rip = document.createElement('div');
+  rip.className = 'ripple';
+  rip.style.left = ((e.clientX || rect.left + rect.width/2) - rect.left) + 'px';
+  rip.style.top = ((e.clientY || rect.top + rect.height/2) - rect.top) + 'px';
+  btn.appendChild(rip);
+  setTimeout(() => rip.remove(), 500);
+  stopBeeping();
+  alarmActive = false;
+  document.getElementById('tapBtn').classList.remove('alarm-active');
+  document.getElementById('tapBtn').disabled = true;
+  if (running) setTimeout(() => startRound(), 300);
+}
+
+function startTimer() {
+  if (running) return;
+  getAudioCtx().resume();
+  running = true;
+  roundCount = 0;
+  document.getElementById('startBtn').disabled = true;
+  document.getElementById('stopBtn').disabled = false;
+  document.getElementById('stopBtn').classList.add('stop');
+  clearLog();
+  startRound();
+}
+
+function stopAll() {
+  running = false;
+  alarmActive = false;
+  clearInterval(countdownInterval);
+  stopBeeping();
+  document.getElementById('countdown').textContent = '--';
+  document.getElementById('statusLabel').textContent = 'STANDBY';
+  setRing(1, false);
+  document.getElementById('timerRing').classList.remove('alarm');
+  document.getElementById('tapBtn').disabled = true;
+  document.getElementById('tapBtn').classList.remove('alarm-active');
+  document.getElementById('startBtn').disabled = false;
+  document.getElementById('stopBtn').disabled = true;
+  document.getElementById('stopBtn').classList.remove('stop');
+  addLog('— STOPPED —', false);
+}
+
+function addLog(msg, isAlert) {
+  const log = document.getElementById('log');
+  const e = document.createElement('div');
+  e.className = 'log-entry' + (isAlert ? ' alert' : '');
+  e.textContent = msg;
+  log.appendChild(e);
+  log.scrollTop = log.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById('log').innerHTML = '';
+}
+
+setRing(1, false);
+</script>
+</body>
+</html>
